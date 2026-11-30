@@ -1,23 +1,10 @@
-
-buildscript {
-  // Buildscript is evaluated before everything else so we can't use getExtOrDefault
-  def kotlin_version = rootProject.ext.has('kotlinVersion') ? rootProject.ext.get('kotlinVersion') : project.properties['ZebraScanner_kotlinVersion']
-
-  repositories {
-    google()
-    mavenCentral()
-  }
-
-  dependencies {
-    classpath"com.android.tools.build:gradle:$gradle"
-    classpath "org.jetbrains.kotlin:kotlin-gradle-plugin:$kotlin_version"
-    classpath("com.facebook.react:react-native-gradle-plugin")
-  }
-}
+// Geen buildscript-blok meer: AGP, de Kotlin Gradle-plugin en de React Native
+// Gradle-plugin komen uit de root build.gradle van de Mendix Native Template.
+// De React Native-app-plugin ("com.facebook.react") wordt niet meer toegepast:
+// die is bedoeld voor de app-module, niet voor een library zonder codegen.
 
 apply plugin: 'com.android.library'
 apply plugin: 'kotlin-android'
-apply plugin: "com.facebook.react"
 
 def getExtOrDefault(name) {
   return rootProject.ext.has(name) ? rootProject.ext.get(name) : project.properties['ZebraScanner_' + name]
@@ -28,15 +15,12 @@ def getExtOrIntegerDefault(name) {
 }
 
 android {
-//  ndkVersion rootProject.ext.ndkVersion
+  namespace 'com.reactnativezebrascanner'
+
   compileSdkVersion getExtOrIntegerDefault('compileSdkVersion')
+
   defaultConfig {
-    minSdkVersion 21
-    targetSdkVersion getExtOrIntegerDefault('targetSdkVersion')
-    versionCode 1
-    versionName "1.0"
-    // We use NDK 23 which has both M1 support and is the side-by-side NDK version from AGP.
-    ndkVersion = "26.1.10909125"
+    minSdkVersion getExtOrIntegerDefault('minSdkVersion')
   }
 
   buildTypes {
@@ -44,90 +28,25 @@ android {
       minifyEnabled false
     }
   }
+
   lintOptions {
     disable 'GradleCompatible'
   }
-  compileOptions {
-    sourceCompatibility JavaVersion.VERSION_11
-    targetCompatibility JavaVersion.VERSION_11
-  }
+
+  // Geen eigen compileOptions: vanaf React Native 0.73 zet de React Native
+  // Gradle-plugin Java en Kotlin voor alle modules op 17; daarvoor gelden de
+  // AGP-standaardwaarden. Zo blijven Java- en Kotlin-target altijd gelijk.
 }
 
 repositories {
-  mavenCentral()
   google()
-
-  def found = false
-  def defaultDir = null
-  def androidSourcesName = 'React Native sources'
-
-  if (rootProject.ext.has('reactNativeAndroidRoot')) {
-    defaultDir = rootProject.ext.get('reactNativeAndroidRoot')
-  } else {
-    defaultDir = new File(
-            projectDir,
-            '/../../../node_modules/react-native/android'
-    )
-  }
-
-  if (defaultDir.exists()) {
-    maven {
-      url defaultDir.toString()
-      name androidSourcesName
-    }
-
-    logger.info(":${project.name}:reactNativeAndroidRoot ${defaultDir.canonicalPath}")
-    found = true
-  } else {
-    def parentDir = rootProject.projectDir
-
-    1.upto(5, {
-      if (found) return true
-      parentDir = parentDir.parentFile
-
-      def androidSourcesDir = new File(
-              parentDir,
-              'node_modules/react-native'
-      )
-
-      def androidPrebuiltBinaryDir = new File(
-              parentDir,
-              'node_modules/react-native/android'
-      )
-
-      if (androidPrebuiltBinaryDir.exists()) {
-        maven {
-          url androidPrebuiltBinaryDir.toString()
-          name androidSourcesName
-        }
-
-        logger.info(":${project.name}:reactNativeAndroidRoot ${androidPrebuiltBinaryDir.canonicalPath}")
-        found = true
-      } else if (androidSourcesDir.exists()) {
-        maven {
-          url androidSourcesDir.toString()
-          name androidSourcesName
-        }
-
-        logger.info(":${project.name}:reactNativeAndroidRoot ${androidSourcesDir.canonicalPath}")
-        found = true
-      }
-    })
-  }
-
-  if (!found) {
-    throw new GradleException(
-            "${project.name}: unable to locate React Native android sources. " +
-                    "Ensure you have you installed React Native as a dependency in your project and try again."
-    )
-  }
+  mavenCentral()
 }
 
 def kotlin_version = getExtOrDefault('kotlinVersion')
 
 dependencies {
-  // The version of react-native is set by the React Native Gradle Plugin
- implementation "com.facebook.react:react-android:+"
-  //implementation "com.facebook.react:react-native-gradle-plugin"
+  // Versie wordt bepaald door de React Native Gradle-plugin van de app.
+  implementation 'com.facebook.react:react-android'
   implementation "org.jetbrains.kotlin:kotlin-stdlib:$kotlin_version"
 }

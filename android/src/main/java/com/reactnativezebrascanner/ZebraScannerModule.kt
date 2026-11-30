@@ -4,8 +4,8 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
+import android.os.Build
 import android.os.Bundle
-import android.provider.ContactsContract
 import com.facebook.react.bridge.*
 import com.facebook.react.modules.core.DeviceEventManagerModule
 
@@ -43,6 +43,7 @@ class ZebraScannerModule(reactContext: ReactApplicationContext) : ReactContextBa
   private var scanOncePromise: Promise? = null
   private var scanMultiplePromise: Promise? = null
   private var isScanningMultiple: Boolean = false
+  private var isReceiverRegistered: Boolean = false
 
   override fun getName(): String {
     return "ZebraScanner"
@@ -124,6 +125,9 @@ class ZebraScannerModule(reactContext: ReactApplicationContext) : ReactContextBa
 
   // <editor-fold desc="Helpers">
   private fun registerReceivers() {
+    if (isReceiverRegistered) {
+      return
+    }
     init()
     val intentFilter = IntentFilter().apply {
       addAction(ZebraActions.RESULT_NOTIFICATION)
@@ -131,13 +135,29 @@ class ZebraScannerModule(reactContext: ReactApplicationContext) : ReactContextBa
       addCategory(Intent.CATEGORY_DEFAULT)
       addAction(ZebraKeys.INTENT_FILTER_ACTION)
     }
-    reactApplicationContext.registerReceiver(broadcastReceiver, intentFilter)
+    // DataWedge is een andere app, dus de receiver moet "exported" zijn.
+    // Vanaf Android 14 (bij targetSdk 34+) is deze vlag verplicht; zonder vlag
+    // crasht registerReceiver met een SecurityException.
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+      reactApplicationContext.registerReceiver(broadcastReceiver, intentFilter, Context.RECEIVER_EXPORTED)
+    } else {
+      reactApplicationContext.registerReceiver(broadcastReceiver, intentFilter)
+    }
+    isReceiverRegistered = true
   }
 
   private fun unregisterReceivers() {
-    reactApplicationContext.unregisterReceiver(broadcastReceiver)
+    if (!isReceiverRegistered) {
+      return
+    }
+    try {
+      reactApplicationContext.unregisterReceiver(broadcastReceiver)
+    } catch (e: IllegalArgumentException) {
+      // Receiver was al afgemeld; niets te doen.
+    }
+    isReceiverRegistered = false
     reactApplicationContext.sendBroadcast(Intent().apply {
-      setAction(ContactsContract.Intents.Insert.ACTION)
+      setAction(ZebraActions.DATA_WEDGE)
       putExtra(ZebraExtras.UNREGISTER_NOTIFICATION, Bundle().apply {
         putString(ZebraExtras.APPLICATION_NAME, reactApplicationContext.packageName)
         putString(ZebraExtras.NOTIFICATION_TYPE, ZebraExtras.SCANNER_STATUS)
