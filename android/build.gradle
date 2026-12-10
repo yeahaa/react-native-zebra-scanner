@@ -6,10 +6,6 @@
 apply plugin: 'com.android.library'
 apply plugin: 'kotlin-android'
 
-def getExtOrDefault(name) {
-  return rootProject.ext.has(name) ? rootProject.ext.get(name) : project.properties['ZebraScanner_' + name]
-}
-
 def getExtOrIntegerDefault(name) {
   return rootProject.ext.has(name) ? rootProject.ext.get(name) : (project.properties['ZebraScanner_' + name]).toInteger()
 }
@@ -29,7 +25,7 @@ android {
     }
   }
 
-  lintOptions {
+  lint {
     disable 'GradleCompatible'
   }
 
@@ -43,10 +39,9 @@ repositories {
   mavenCentral()
 }
 
-def kotlin_version = getExtOrDefault('kotlinVersion')
-
 dependencies {
   // Versie wordt bepaald door de React Native Gradle-plugin van de app.
   implementation 'com.facebook.react:react-android'
-  implementation "org.jetbrains.kotlin:kotlin-stdlib:$kotlin_version"
+  // Geen expliciete kotlin-stdlib: de Kotlin Gradle-plugin voegt automatisch
+  // de stdlib toe die past bij de Kotlin-versie van de app (RN 0.77: 2.0.x).
 }
